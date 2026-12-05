@@ -1,0 +1,63 @@
+# Keeps Formula/pq-doctor.rb on the latest pq-doctor release. Runs every few
+# hours and on demand; uses only this repository's own token.
+name: Update formulas
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (default: latest)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Regenerate pq-doctor
+        id: gen
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: echo "version=$(python3 scripts/update_pq_doctor.py ${TAG:+"$TAG"})" >> "$GITHUB_OUTPUT"
+      - name: Commit if changed
+        id: commit
+        env:
+          VERSION: ${{ steps.gen.outputs.version }}
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "pq-doctor $VERSION"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: update
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@main
+      - name: Install from the tap and test
+        run: |
+          brew tap fakiolinho/tap
+          brew install fakiolinho/tap/pq-doctor
+          brew test fakiolinho/tap/pq-doctor
+          pq-doctor probe cloudflare.com --brief
