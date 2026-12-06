@@ -77,11 +77,23 @@ class PqDoctor < Formula
 
   def install
     bin.install "pq-doctor"
+    # Shell completions and the man page ship in the archive (releases after
+    # 0.9.0), generated from the CLI definition by the release workflow.
+    if (buildpath/"completions").exist?
+      bash_completion.install "completions/pq-doctor.bash" => "pq-doctor"
+      zsh_completion.install "completions/pq-doctor.zsh" => "_pq-doctor"
+      fish_completion.install "completions/pq-doctor.fish"
+      man1.install "man/pq-doctor.1"
+    end
   end
 
   test do
     assert_match version.to_s, shell_output("#{{bin}}/pq-doctor --version")
     assert_match "logs", shell_output("#{{bin}}/pq-doctor --help")
+    if (zsh_completion/"_pq-doctor").exist?
+      assert_match "pcap", shell_output("#{{bin}}/pq-doctor completions zsh")
+      assert_path_exists man1/"pq-doctor.1"
+    end
   end
 end
 '''
