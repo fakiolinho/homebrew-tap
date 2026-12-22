@@ -59,6 +59,11 @@ jobs:
         os: [macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
+      # The update job pushed the new formula after this run started; test
+      # the latest default branch, not the run's pre-update commit.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
       - uses: Homebrew/actions/setup-homebrew@main
       - name: Install from the tap and test
         run: |
